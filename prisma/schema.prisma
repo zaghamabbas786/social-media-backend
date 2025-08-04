@@ -1,0 +1,151 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String          @id @default(cuid())
+  email         String          @unique
+  name          String
+  password      String
+  avatar        String?
+  role          UserRole        @default(FREE)
+  workspaces    WorkspaceUser[]
+  socialAccounts SocialAccount[]
+  posts         Post[]
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+}
+
+model Workspace {
+  id          String          @id @default(cuid())
+  name        String
+  description String?
+  users       WorkspaceUser[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+}
+
+model WorkspaceUser {
+  id          String    @id @default(cuid())
+  role        WorkspaceRole @default(MEMBER)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspaceId String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([userId, workspaceId])
+}
+
+model SocialAccount {
+  id           String        @id @default(cuid())
+  platform     SocialPlatform
+  platformId   String
+  username     String
+  accessToken  String        @db.Text
+  refreshToken String?       @db.Text
+  expiresAt    DateTime?
+  isActive     Boolean       @default(true)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId       String
+  posts        PostPlatform[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@unique([platform, platformId])
+}
+
+model Post {
+  id           String         @id @default(cuid())
+  content      String         @db.Text
+  mediaFiles   MediaFile[]
+  platforms    PostPlatform[]
+  scheduledAt  DateTime?
+  publishedAt  DateTime?
+  status       PostStatus     @default(DRAFT)
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId       String
+  analytics    PostAnalytics?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+}
+
+model MediaFile {
+  id        String   @id @default(cuid())
+  filename  String
+  originalName String
+  mimeType  String
+  size      Int
+  url       String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  postId    String
+  createdAt DateTime @default(now())
+}
+
+model PostPlatform {
+  id              String        @id @default(cuid())
+  post            Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  postId          String
+  socialAccount   SocialAccount @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
+  socialAccountId String
+  platformPostId  String?       // External platform post ID
+  status          PostStatus    @default(DRAFT)
+  publishedAt     DateTime?
+  errorMessage    String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@unique([postId, socialAccountId])
+}
+
+model PostAnalytics {
+  id              String   @id @default(cuid())
+  post            Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  postId          String   @unique
+  likes           Int      @default(0)
+  shares          Int      @default(0)
+  comments        Int      @default(0)
+  clicks          Int      @default(0)
+  impressions     Int      @default(0)
+  engagementRate  Float    @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+enum UserRole {
+  FREE
+  PRO
+  ENTERPRISE
+}
+
+enum WorkspaceRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum SocialPlatform {
+  LINKEDIN
+  FACEBOOK
+  INSTAGRAM
+  REDDIT
+  TWITTER
+  THREADS
+}
+
+enum PostStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHING
+  PUBLISHED
+  FAILED
+} 
